@@ -1,0 +1,5 @@
+{
+  "status": "ERROR",
+  "errorCode": "500",
+  "errorDescription": "DB not available"
+}

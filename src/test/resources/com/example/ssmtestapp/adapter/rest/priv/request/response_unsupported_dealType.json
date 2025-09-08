@@ -1,0 +1,5 @@
+{
+  "status": "ERROR",
+  "errorCode": "400",
+  "errorDescription": "Запрашиваемый тип продукта не поддерживается: mortgage"
+}

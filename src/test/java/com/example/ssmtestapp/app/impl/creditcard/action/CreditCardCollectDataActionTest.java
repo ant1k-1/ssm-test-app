@@ -6,6 +6,7 @@ import com.example.ssmtestapp.app.api.request.repo.RequestRepository;
 import com.example.ssmtestapp.domain.creditcard.CreditCardEvent;
 import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
 import com.example.ssmtestapp.domain.deal.CommonDealEvent;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.deal.DealEvent;
 import com.example.ssmtestapp.domain.deal.DealState;
 import com.example.ssmtestapp.domain.request.RequestContext;
@@ -38,6 +39,9 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CreditCardCollectDataActionTest {
+    private static final String RQ_ID = UUID.randomUUID().toString();
+    private static final String CLIENT_ID = "123";
+    private static final String DEAL_ID = "456";
 
     @Mock
     private GetClientMonthlyIncomeOutbound clientAdapter;
@@ -62,10 +66,6 @@ class CreditCardCollectDataActionTest {
     @InjectMocks
     private CreditCardCollectDataAction action;
 
-    private final String RQ_ID = UUID.randomUUID().toString();
-    private final String CLIENT_ID = "123";
-    private final String DEAL_ID = "456";
-
     private RequestContext requestContext;
     private Request request;
 
@@ -82,7 +82,7 @@ class CreditCardCollectDataActionTest {
 
     @Test
     void execute_whenRequestContextIsNull_sendsStopEvent() {
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(null);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(null);
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
 
         action.execute(context);
@@ -97,7 +97,7 @@ class CreditCardCollectDataActionTest {
     @Test
     void execute_whenSuccess_updatesRequestAndSendsDataOk() {
         Map<Object, Object> vars = new HashMap<>();
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(vars);
         when(dealAdapter.execute(any(), eq(DEAL_ID))).thenReturn(1000);
         when(clientAdapter.execute(any(), eq(CLIENT_ID))).thenReturn(5000);
@@ -125,7 +125,7 @@ class CreditCardCollectDataActionTest {
     void execute_whenError_updatesRequestToDataErrorAndSendsStop() {
         Map<Object, Object> vars = new HashMap<>();
         vars.put("x", "y");
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(vars);
         when(dealAdapter.execute(any(), any())).thenThrow(new RuntimeException("boom"));
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(request));
@@ -149,7 +149,7 @@ class CreditCardCollectDataActionTest {
     void execute_whenErrorAndSerializationFails_fallbacksToToString() throws Exception {
         Map<Object, Object> vars = new HashMap<>();
         vars.put("key", "val");
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(vars);
         when(dealAdapter.execute(any(), any())).thenThrow(new RuntimeException("fail"));
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(request));

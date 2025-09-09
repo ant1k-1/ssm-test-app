@@ -1,10 +1,10 @@
 package com.example.ssmtestapp.app.impl.creditcard.action;
 
-import com.example.ssmtestapp.app.api.request.exception.RequestNotFoundException;
 import com.example.ssmtestapp.app.api.request.repo.RequestRepository;
 import com.example.ssmtestapp.domain.creditcard.CreditCardEvent;
 import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
 import com.example.ssmtestapp.domain.deal.CommonDealEvent;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.deal.DealEvent;
 import com.example.ssmtestapp.domain.deal.DealState;
 import com.example.ssmtestapp.domain.request.RequestContext;
@@ -42,6 +42,9 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 @ExtendWith(MockitoExtension.class)
 class CreditCardMakeDecisionActionTest {
+    private static final String RQ_ID = UUID.randomUUID().toString();
+    private static final String CLIENT_ID = "client-1";
+
     @Mock
     private RequestRepository requestRepository;
     @Mock
@@ -59,8 +62,6 @@ class CreditCardMakeDecisionActionTest {
     @InjectMocks
     private CreditCardMakeDecisionAction action;
 
-    private final String RQ_ID = UUID.randomUUID().toString();
-    private final String CLIENT_ID = "client-1";
     private RequestContext requestContext;
     private Request storedRequest;
     private Map<Object, Object> vars;
@@ -88,7 +89,25 @@ class CreditCardMakeDecisionActionTest {
     void execute_whenMissingExtendedState_sendsStopAndDoesNotTouchRepo() {
         when(extendedState.get(CreditCardVar.CALCULATED_LIMIT, Double.class)).thenReturn(null);
         when(extendedState.get(CreditCardVar.REQUESTED_LIMIT, Integer.class)).thenReturn(null);
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(null);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(null);
+
+        action.execute(context);
+
+        await().atMost(5, SECONDS).untilAsserted(() -> {
+            verify(stateMachine).sendEvent(eventMonoCaptor.capture());
+            Message<DealEvent> m = eventMonoCaptor.getValue().block();
+            assertThat(m).isNotNull();
+            assertThat(m.getPayload()).isEqualTo(CommonDealEvent.STOP);
+        });
+
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void execute_whenMissingVars_sendsStopAndDoesNotTouchRepo() {
+        when(extendedState.get(CreditCardVar.CALCULATED_LIMIT, Double.class)).thenReturn(null);
+        when(extendedState.get(CreditCardVar.REQUESTED_LIMIT, Integer.class)).thenReturn(null);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(new RequestContext());
 
         action.execute(context);
 
@@ -106,9 +125,10 @@ class CreditCardMakeDecisionActionTest {
     void execute_whenCalculatedLessThanRequested_setsNeedAssetsAndSendsDecideDone() {
         when(extendedState.get(CreditCardVar.CALCULATED_LIMIT, Double.class)).thenReturn(1000.0);
         when(extendedState.get(CreditCardVar.REQUESTED_LIMIT, Integer.class)).thenReturn(2000);
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(vars);
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(storedRequest));
+        doAnswer(i -> i.getArgument(0)).when(requestRepository).save(any());
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
 
         action.execute(context);
@@ -119,10 +139,10 @@ class CreditCardMakeDecisionActionTest {
             assertThat(saved.getRqStatus()).isEqualTo(RequestStatus.CALCULATED);
             assertThat(saved.getResult()).isEqualTo(RequestResult.NEED_ASSETS);
 
-            Object rrObj = vars.get(CreditCardVar.RESULT_RQ);
+            Object rrObj = vars.get(CommonDealVar.RESULT_RQ);
             assertThat(rrObj).isNotNull().isInstanceOf(ResultRq.class);
             ResultRq rr = (ResultRq) rrObj;
-            assertThat(rr.getRqId().toString()).isEqualTo(RQ_ID);
+            assertThat(rr.getRqId().toString()).hasToString(RQ_ID);
             assertThat(rr.getResult()).isEqualTo(saved.getResult());
 
             verify(stateMachine).sendEvent(eventMonoCaptor.capture());
@@ -136,9 +156,10 @@ class CreditCardMakeDecisionActionTest {
     void execute_whenCalculatedGreaterOrEqual_setsYesAndSendsDecideDone() {
         when(extendedState.get(CreditCardVar.CALCULATED_LIMIT, Double.class)).thenReturn(3000.0);
         when(extendedState.get(CreditCardVar.REQUESTED_LIMIT, Integer.class)).thenReturn(3000);
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(vars);
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(storedRequest));
+        doAnswer(i -> i.getArgument(0)).when(requestRepository).save(any());
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
 
         action.execute(context);
@@ -149,10 +170,10 @@ class CreditCardMakeDecisionActionTest {
             assertThat(saved.getRqStatus()).isEqualTo(RequestStatus.CALCULATED);
             assertThat(saved.getResult()).isEqualTo(RequestResult.YES);
 
-            Object rrObj = vars.get(CreditCardVar.RESULT_RQ);
+            Object rrObj = vars.get(CommonDealVar.RESULT_RQ);
             assertThat(rrObj).isNotNull().isInstanceOf(ResultRq.class);
             ResultRq rr = (ResultRq) rrObj;
-            assertThat(rr.getRqId().toString()).isEqualTo(RQ_ID);
+            assertThat(rr.getRqId().toString()).hasToString(RQ_ID);
             assertThat(rr.getResult()).isEqualTo(saved.getResult());
 
             verify(stateMachine).sendEvent(eventMonoCaptor.capture());
@@ -163,19 +184,19 @@ class CreditCardMakeDecisionActionTest {
     }
 
     @Test
-    void execute_whenRequestNotFound_throwsExceptionAndDoesNotSendEvent() {
+    void execute_whenRequestNotFound_stopMachine() {
         when(extendedState.get(CreditCardVar.CALCULATED_LIMIT, Double.class)).thenReturn(1000.0);
         when(extendedState.get(CreditCardVar.REQUESTED_LIMIT, Integer.class)).thenReturn(500);
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.empty());
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
 
-        try {
-            action.execute(context);
-            await().atMost(2, SECONDS).untilAsserted(() -> {});
-            throw new AssertionError("Expected RequestNotFoundException but none was thrown");
-        } catch (RequestNotFoundException ex) {}
+        action.execute(context);
 
-        verify(stateMachine, never()).sendEvent(any(Mono.class));
+        await().atMost(5, SECONDS).untilAsserted(() -> {
+            verify(stateMachine).sendEvent(eventMonoCaptor.capture());
+            Message<DealEvent> m = eventMonoCaptor.getValue().block();
+            assertThat(m.getPayload()).isEqualTo(CommonDealEvent.STOP);
+        });
     }
 }

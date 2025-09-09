@@ -3,8 +3,8 @@ package com.example.ssmtestapp.adapter.statemachine.creditcard;
 import com.example.ssmtestapp.adapter.persistence.request.RequestJpaRepository;
 import com.example.ssmtestapp.app.api.deal.DealService;
 import com.example.ssmtestapp.app.impl.deal.DealRecoveryScheduler;
-import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
 import com.example.ssmtestapp.domain.deal.CommonDealEvent;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.deal.DealEvent;
 import com.example.ssmtestapp.domain.deal.DealState;
 import com.example.ssmtestapp.domain.request.RequestContext;
@@ -38,6 +38,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
+import static java.util.Objects.nonNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -324,11 +325,11 @@ class CreditCardStateMachineIntegrationTest {
                 null
             ));
         }
-        sm.getExtendedState().getVariables().put(CreditCardVar.REQUEST, requestContext);
+        sm.getExtendedState().getVariables().put(CommonDealVar.REQUEST, requestContext);
         sm.addStateListener(new StateMachineListenerAdapter<>() {
             @Override
             public void stateChanged(State<DealState, DealEvent> from, State<DealState, DealEvent> to) {
-                if (to != null && "STOPPED".equals(to.getId().toString())) {
+                if (nonNull(to) && "STOPPED".equals(to.getId().toString())) {
                     latch.countDown();
                 }
             }
@@ -347,7 +348,7 @@ class CreditCardStateMachineIntegrationTest {
             .willReturn(okJson(readJson(responseFile))));
     }
 
-    private void stubGetClientDataNotAvailable() throws Exception {
+    private void stubGetClientDataNotAvailable() {
         stubFor(get(urlPathEqualTo("/getClientData"))
             .willReturn(aResponse().withStatus(503)));
     }
@@ -357,22 +358,22 @@ class CreditCardStateMachineIntegrationTest {
             .willReturn(okJson(readJson(responseFile))));
     }
 
-    private void stubGetDealDataNotAvailable() throws Exception {
+    private void stubGetDealDataNotAvailable() {
         stubFor(get(urlPathEqualTo("/getDealData"))
             .willReturn(aResponse().withStatus(503)));
     }
 
-    private void stubPostResult() throws Exception {
+    private void stubPostResult() {
         stubFor(post(urlPathEqualTo("/postResult"))
             .willReturn(ok()));
     }
 
-    private void stubPostResultNotAvailable() throws Exception {
+    private void stubPostResultNotAvailable() {
         stubFor(post(urlPathEqualTo("/postResult"))
             .willReturn(aResponse().withStatus(503)));
     }
 
-    private void stubPostResultForRecover() throws Exception {
+    private void stubPostResultForRecover() {
         String scenario = "postResult-retries";
         stubFor(post(urlPathEqualTo("/postResult"))
             .inScenario(scenario)

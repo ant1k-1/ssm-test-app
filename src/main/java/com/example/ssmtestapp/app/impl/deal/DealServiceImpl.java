@@ -1,8 +1,8 @@
 package com.example.ssmtestapp.app.impl.deal;
 
 import com.example.ssmtestapp.app.api.deal.DealService;
-import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
 import com.example.ssmtestapp.domain.deal.CommonDealEvent;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.deal.DealEvent;
 import com.example.ssmtestapp.domain.deal.DealState;
 import com.example.ssmtestapp.domain.request.RequestContext;
@@ -25,7 +25,7 @@ public class DealServiceImpl implements DealService {
     @Override
     public void startNewMachine(RequestContext requestContext) {
         var sm = smFactory.getStateMachine(UUID.randomUUID());
-        sm.getExtendedState().getVariables().put(CreditCardVar.REQUEST, requestContext);
+        sm.getExtendedState().getVariables().put(CommonDealVar.REQUEST, requestContext);
         sm.startReactively().subscribe();
         send(sm, CommonDealEvent.START);
     }

@@ -3,8 +3,8 @@ package com.example.ssmtestapp.app.impl.creditcard.action;
 import com.example.ssmtestapp.app.api.client.CheckClientSolvencyOutbound;
 import com.example.ssmtestapp.app.api.request.repo.RequestRepository;
 import com.example.ssmtestapp.domain.creditcard.CreditCardEvent;
-import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
 import com.example.ssmtestapp.domain.deal.CommonDealEvent;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.deal.DealEvent;
 import com.example.ssmtestapp.domain.deal.DealState;
 import com.example.ssmtestapp.domain.request.RequestResult;
@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.messaging.Message;
 import org.springframework.statemachine.ExtendedState;
 import org.springframework.statemachine.StateContext;
@@ -37,8 +39,12 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+@MockitoSettings(strictness = Strictness.LENIENT)
 @ExtendWith(MockitoExtension.class)
 class CreditCardBkiCheckActionTest {
+    private static final String RQ_ID = UUID.randomUUID().toString();
+    private static final String CLIENT_ID = "12345";
+
     @Mock
     private CheckClientSolvencyOutbound checkClientSolvencyOutbound;
     @Mock
@@ -60,8 +66,6 @@ class CreditCardBkiCheckActionTest {
     @InjectMocks
     private CreditCardBkiCheckAction action;
 
-    private final String RQ_ID = UUID.randomUUID().toString();
-    private final String CLIENT_ID = "12345";
     private RequestContext requestContext;
     private Request request;
 
@@ -78,7 +82,7 @@ class CreditCardBkiCheckActionTest {
 
     @Test
     void execute_whenRequestContextIsNull_sendsStopEvent() {
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(null);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(null);
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
 
         action.execute(context);
@@ -94,7 +98,7 @@ class CreditCardBkiCheckActionTest {
 
     @Test
     void execute_whenClientIsTrustworthy_sendsBkiOkEvent() {
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(checkClientSolvencyOutbound.execute(CLIENT_ID)).thenReturn(true);
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
 
@@ -113,11 +117,13 @@ class CreditCardBkiCheckActionTest {
     @Test
     void execute_whenClientIsNotTrustworthy_updatesRequestAndSendsBkiFailEvent() {
         Map<Object, Object> variables = new HashMap<>();
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(variables);
         when(checkClientSolvencyOutbound.execute(CLIENT_ID)).thenReturn(false);
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(request));
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
+        doAnswer(i -> i.getArgument(0))
+            .when(requestRepository).save(any());
 
         action.execute(context);
 
@@ -129,7 +135,7 @@ class CreditCardBkiCheckActionTest {
             Request savedRequest = requestCaptor.getValue();
             assertThat(savedRequest.getRqStatus()).isEqualTo(RequestStatus.CALCULATED);
             assertThat(savedRequest.getResult()).isEqualTo(RequestResult.NO);
-            assertThat(variables.get(CreditCardVar.RESULT_RQ)).isNotNull().isInstanceOf(ResultRq.class);
+            assertThat(variables.get(CommonDealVar.RESULT_RQ)).isNotNull().isInstanceOf(ResultRq.class);
 
             verify(stateMachine).sendEvent(eventMonoCaptor.capture());
             DealEvent sentEvent = eventMonoCaptor.getValue().block().getPayload();
@@ -142,7 +148,7 @@ class CreditCardBkiCheckActionTest {
         Map<Object, Object> variables = new HashMap<>();
         variables.put("someKey", "someValue");
 
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(variables);
         when(checkClientSolvencyOutbound.execute(CLIENT_ID)).thenThrow(new RuntimeException("BKI Service Unavailable"));
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(request));
@@ -155,10 +161,10 @@ class CreditCardBkiCheckActionTest {
             Request savedRequest = requestCaptor.getValue();
             assertThat(savedRequest.getRqStatus()).isEqualTo(RequestStatus.DATA_ERROR);
             assertThat(savedRequest.getContext()).isEqualTo(objectMapper.writeValueAsString(variables));
-            verify(stateMachine).stopReactively();
+            verify(stateMachine).sendEvent(eventMonoCaptor.capture());
+            DealEvent sentEvent = eventMonoCaptor.getValue().block().getPayload();
+            assertThat(sentEvent).isEqualTo(CommonDealEvent.STOP);
         });
-
-        verify(stateMachine, never()).sendEvent(any(Mono.class));
     }
 
     @Test
@@ -166,7 +172,7 @@ class CreditCardBkiCheckActionTest {
         Map<Object, Object> variables = new HashMap<>();
         variables.put("key", "value");
 
-        when(extendedState.get(CreditCardVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.getVariables()).thenReturn(variables);
         when(checkClientSolvencyOutbound.execute(CLIENT_ID)).thenThrow(new RuntimeException("BKI Error"));
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(request));
@@ -180,7 +186,9 @@ class CreditCardBkiCheckActionTest {
             Request savedRequest = requestCaptor.getValue();
             assertThat(savedRequest.getRqStatus()).isEqualTo(RequestStatus.DATA_ERROR);
             assertThat(savedRequest.getContext()).isEqualTo(variables.toString());
-            verify(stateMachine).stopReactively();
+            verify(stateMachine).sendEvent(eventMonoCaptor.capture());
+            DealEvent sentEvent = eventMonoCaptor.getValue().block().getPayload();
+            assertThat(sentEvent).isEqualTo(CommonDealEvent.STOP);
         });
     }
 }

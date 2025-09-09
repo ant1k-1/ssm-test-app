@@ -15,12 +15,16 @@ import org.springframework.statemachine.transition.Transition;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
+import java.util.Objects;
+
+import static java.util.Objects.nonNull;
+
 @Slf4j
 @Component
 public class DealStateMachineListener extends StateMachineListenerAdapter<DealState, DealEvent> {
     @Override
     public void stateChanged(State<DealState, DealEvent> from, State<DealState, DealEvent> to) {
-        log.info("state changed: from {} to {}", from != null ? from.getId() : null, to.getId());
+        log.info("state changed: from {} to {}", nonNull(from) ? from.getId() : null, to.getId());
     }
 
     @Override
@@ -40,7 +44,8 @@ public class DealStateMachineListener extends StateMachineListenerAdapter<DealSt
 
     @Override
     public void transition(Transition<DealState, DealEvent> transition) {
-        log.info("transition: from {} to {}", transition.getSource() != null ? transition.getSource().getId() : null, transition.getTarget().getId());
+        var source = transition.getSource();
+        log.info("transition: from {} to {}", nonNull(source) ? source.getId() : null, transition.getTarget().getId());
     }
 
     @Override

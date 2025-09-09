@@ -5,6 +5,7 @@ import com.example.ssmtestapp.app.api.exception.ExternalIntegrationCallException
 import com.example.ssmtestapp.app.api.request.PostRequestResultOutbound;
 import com.example.ssmtestapp.app.api.request.repo.RequestRepository;
 import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.request.RequestContext;
 import com.example.ssmtestapp.domain.request.RequestStatus;
 import com.example.ssmtestapp.domain.request.ResultRq;
@@ -19,6 +20,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+
+import static java.util.Objects.isNull;
 
 @RequiredArgsConstructor
 @Component
@@ -52,8 +56,8 @@ public class DealRecoveryScheduler {
 
     private void resolveDataError(Request request) {
         Map<String, Object> variables = getExtendedStateVars(request.getContext());
-        Object reqObj = variables.get(CreditCardVar.REQUEST.toString());
-        if (reqObj == null) {
+        Object reqObj = variables.get(CommonDealVar.REQUEST.toString());
+        if (isNull(reqObj)) {
             return;
         }
         RequestContext requestContext = objectMapper.convertValue(reqObj, RequestContext.class);
@@ -63,8 +67,8 @@ public class DealRecoveryScheduler {
 
     private void resolveResultError(Request request) {
         Map<String, Object> variables = getExtendedStateVars(request.getContext());
-        Object rqObj = variables.get(CreditCardVar.RESULT_RQ.toString());
-        if (rqObj == null) {
+        Object rqObj = variables.get(CommonDealVar.RESULT_RQ.toString());
+        if (isNull(rqObj)) {
             return;
         }
         ResultRq resultRq = objectMapper.convertValue(rqObj, ResultRq.class);

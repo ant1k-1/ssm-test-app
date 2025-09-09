@@ -3,10 +3,11 @@ package com.example.ssmtestapp.app.impl.creditcard.action;
 import com.example.ssmtestapp.app.api.request.PostRequestResultOutbound;
 import com.example.ssmtestapp.app.api.request.repo.RequestRepository;
 import com.example.ssmtestapp.domain.creditcard.CreditCardEvent;
-import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
 import com.example.ssmtestapp.domain.deal.CommonDealEvent;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.deal.DealEvent;
 import com.example.ssmtestapp.domain.deal.DealState;
+import com.example.ssmtestapp.domain.request.RequestContext;
 import com.example.ssmtestapp.domain.request.ResultRq;
 import com.example.ssmtestapp.domain.request.RequestStatus;
 import com.example.ssmtestapp.domain.request.repo.Request;
@@ -42,6 +43,8 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 @ExtendWith(MockitoExtension.class)
 class CreditCardSendResultActionTest {
+    private static final String RQ_ID = UUID.randomUUID().toString();
+
     @Mock
     private PostRequestResultOutbound postRequestResultOutbound;
     @Mock
@@ -63,10 +66,10 @@ class CreditCardSendResultActionTest {
     @InjectMocks
     private CreditCardSendResultAction action;
 
-    private final String RQ_ID = UUID.randomUUID().toString();
     private ResultRq resultRq;
     private Map<Object, Object> vars;
     private Request storedRequest;
+    private RequestContext requestContext = new RequestContext().setRqId(RQ_ID);
 
     @BeforeEach
     void setUp() {
@@ -87,22 +90,25 @@ class CreditCardSendResultActionTest {
     }
 
     @Test
-    void execute_whenResultRqIsNull_callsStopReactively() {
-        when(extendedState.get(CreditCardVar.RESULT_RQ, ResultRq.class)).thenReturn(null);
+    void execute_whenResultRqIsNull_callsStop() {
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.RESULT_RQ, ResultRq.class)).thenReturn(null);
         when(stateMachine.stopReactively()).thenReturn(Mono.empty());
 
         action.execute(context);
 
         await().atMost(5, SECONDS).untilAsserted(() -> {
-            verify(stateMachine).stopReactively();
+            verify(stateMachine).sendEvent(eventMonoCaptor.capture());
+            DealEvent sentEvent = eventMonoCaptor.getValue().block().getPayload();
+            assertThat(sentEvent).isEqualTo(CommonDealEvent.STOP);
         });
-
         verifyNoInteractions(postRequestResultOutbound, requestRepository);
     }
 
     @Test
     void execute_whenPostSucceeds_deletesRequestAndSendsFinish() {
-        when(extendedState.get(CreditCardVar.RESULT_RQ, ResultRq.class)).thenReturn(resultRq);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.RESULT_RQ, ResultRq.class)).thenReturn(resultRq);
         when(extendedState.getVariables()).thenReturn(vars);
         doNothing().when(postRequestResultOutbound).execute(any(ResultRq.class));
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(storedRequest));
@@ -112,7 +118,7 @@ class CreditCardSendResultActionTest {
         action.execute(context);
 
         await().atMost(5, SECONDS).untilAsserted(() -> {
-            verify(postRequestResultOutbound).execute(eq(resultRq));
+            verify(postRequestResultOutbound).execute(resultRq);
             verify(requestRepository).deleteById(RQ_ID);
 
             verify(stateMachine).sendEvent(eventMonoCaptor.capture());
@@ -124,10 +130,11 @@ class CreditCardSendResultActionTest {
 
     @Test
     void execute_whenPostThrows_marksResultErrorAndSendsStop() throws JsonProcessingException {
-        when(extendedState.get(CreditCardVar.RESULT_RQ, ResultRq.class)).thenReturn(resultRq);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.RESULT_RQ, ResultRq.class)).thenReturn(resultRq);
         vars.put("k", "v");
         when(extendedState.getVariables()).thenReturn(vars);
-        doThrow(new RuntimeException("remote down")).when(postRequestResultOutbound).execute(eq(resultRq));
+        doThrow(new RuntimeException("remote down")).when(postRequestResultOutbound).execute(resultRq);
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(storedRequest));
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"k\":\"v\"}");
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());
@@ -149,10 +156,11 @@ class CreditCardSendResultActionTest {
 
     @Test
     void execute_whenSerializationFails_savesToStringAndSendsStop() throws JsonProcessingException {
-        when(extendedState.get(CreditCardVar.RESULT_RQ, ResultRq.class)).thenReturn(resultRq);
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
+        when(extendedState.get(CommonDealVar.RESULT_RQ, ResultRq.class)).thenReturn(resultRq);
         vars.put("a", 1);
         when(extendedState.getVariables()).thenReturn(vars);
-        doThrow(new RuntimeException("remote down")).when(postRequestResultOutbound).execute(eq(resultRq));
+        doThrow(new RuntimeException("remote down")).when(postRequestResultOutbound).execute(resultRq);
         when(requestRepository.findById(RQ_ID)).thenReturn(Optional.of(storedRequest));
         when(objectMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("boom") {});
         when(stateMachine.sendEvent(any(Mono.class))).thenReturn(Flux.empty());

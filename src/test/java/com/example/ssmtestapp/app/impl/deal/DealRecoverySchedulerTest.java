@@ -4,7 +4,7 @@ import com.example.ssmtestapp.app.api.deal.DealService;
 import com.example.ssmtestapp.app.api.exception.ExternalIntegrationCallException;
 import com.example.ssmtestapp.app.api.request.PostRequestResultOutbound;
 import com.example.ssmtestapp.app.api.request.repo.RequestRepository;
-import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.request.RequestContext;
 import com.example.ssmtestapp.domain.request.RequestStatus;
 import com.example.ssmtestapp.domain.request.ResultRq;
@@ -44,7 +44,7 @@ class DealRecoverySchedulerTest {
         req.setRqStatus(RequestStatus.DATA_ERROR);
 
         RequestContext ctx = new RequestContext(rqId, "client-1", "creditCard", "deal-1");
-        String json = objectMapper.writeValueAsString(Map.of(CreditCardVar.REQUEST.toString(), ctx));
+        String json = objectMapper.writeValueAsString(Map.of(CommonDealVar.REQUEST.toString(), ctx));
         req.setContext(json);
         when(requestRepository.findAllByStatus(List.of(RequestStatus.DATA_ERROR, RequestStatus.RESULT_ERROR)))
             .thenReturn(List.of(req));
@@ -83,7 +83,7 @@ class DealRecoverySchedulerTest {
         req.setRqId(rqId);
         req.setRqStatus(RequestStatus.RESULT_ERROR);
         ResultRq resultRq = new ResultRq(UUID.fromString(rqId), "client-1", "creditCard", "SEND_RESULT", RequestStatus.CALCULATED, null);
-        String json = objectMapper.writeValueAsString(Map.of(CreditCardVar.RESULT_RQ.toString(), resultRq));
+        String json = objectMapper.writeValueAsString(Map.of(CommonDealVar.RESULT_RQ.toString(), resultRq));
         req.setContext(json);
         when(requestRepository.findAllByStatus(List.of(RequestStatus.DATA_ERROR, RequestStatus.RESULT_ERROR)))
             .thenReturn(List.of(req));
@@ -105,7 +105,7 @@ class DealRecoverySchedulerTest {
         req.setRqStatus(RequestStatus.RESULT_ERROR);
 
         ResultRq resultRq = new ResultRq(UUID.fromString(rqId), "client-1", "creditCard", "SEND_RESULT", RequestStatus.CALCULATED, null);
-        String json = objectMapper.writeValueAsString(Map.of(CreditCardVar.RESULT_RQ.toString(), resultRq));
+        String json = objectMapper.writeValueAsString(Map.of(CommonDealVar.RESULT_RQ.toString(), resultRq));
         req.setContext(json);
 
         when(requestRepository.findAllByStatus(List.of(RequestStatus.DATA_ERROR, RequestStatus.RESULT_ERROR)))

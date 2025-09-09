@@ -1,5 +1,9 @@
 package com.example.ssmtestapp.domain.creditcard;
 
-public enum CreditCardVar {
-    CALCULATED_LIMIT, REQUESTED_LIMIT, MONTHLY_INCOME, RESULT_RQ, REQUEST
+import com.example.ssmtestapp.domain.deal.DealVar;
+
+public enum CreditCardVar implements DealVar {
+    CALCULATED_LIMIT,
+    REQUESTED_LIMIT,
+    MONTHLY_INCOME
 }

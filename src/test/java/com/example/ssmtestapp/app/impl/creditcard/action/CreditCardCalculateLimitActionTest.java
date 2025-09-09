@@ -3,8 +3,10 @@ package com.example.ssmtestapp.app.impl.creditcard.action;
 import com.example.ssmtestapp.domain.creditcard.CreditCardEvent;
 import com.example.ssmtestapp.domain.creditcard.CreditCardVar;
 import com.example.ssmtestapp.domain.deal.CommonDealEvent;
+import com.example.ssmtestapp.domain.deal.CommonDealVar;
 import com.example.ssmtestapp.domain.deal.DealEvent;
 import com.example.ssmtestapp.domain.deal.DealState;
+import com.example.ssmtestapp.domain.request.RequestContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +44,7 @@ class CreditCardCalculateLimitActionTest {
     @InjectMocks
     private CreditCardCalculateLimitAction action;
     private Map<Object, Object> vars;
+    private RequestContext requestContext = new RequestContext().setRqId("123456");
 
     @BeforeEach
     void setUp() {
@@ -54,6 +57,7 @@ class CreditCardCalculateLimitActionTest {
 
     @Test
     void execute_whenMonthlyIncomeIsNull_sendsStopAndDoesNotPutCalculatedLimit() {
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.get(CreditCardVar.MONTHLY_INCOME, Integer.class)).thenReturn(null);
 
         action.execute(context);
@@ -70,6 +74,7 @@ class CreditCardCalculateLimitActionTest {
 
     @Test
     void execute_whenMonthlyIncomePresent_calculatesFloorAndSendsCalculateDone() {
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.get(CreditCardVar.MONTHLY_INCOME, Integer.class)).thenReturn(1000);
 
         action.execute(context);
@@ -89,6 +94,7 @@ class CreditCardCalculateLimitActionTest {
 
     @Test
     void execute_whenMonthlyIncomeDecimalCheck_usesFloorCorrectly() {
+        when(extendedState.get(CommonDealVar.REQUEST, RequestContext.class)).thenReturn(requestContext);
         when(extendedState.get(CreditCardVar.MONTHLY_INCOME, Integer.class)).thenReturn(999);
 
         action.execute(context);
